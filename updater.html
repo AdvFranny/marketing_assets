@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>eDM Template Updater</title>
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #f8f9fa;
+            color: #333;
+        }
+
+        #sidebar {
+            width: 350px;
+            background: #ffffff;
+            border-right: 1px solid #dee2e6;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.05);
+            z-index: 10;
+        }
+
+        .header {
+            padding: 20px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .header h1 {
+            margin: 0 0 10px 0;
+            font-size: 1.2rem;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px dashed #ced4da;
+            background: #f8f9fa;
+            border-radius: 4px;
+            box-sizing: border-box;
+            cursor: pointer;
+        }
+
+        #editorPanel {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .footer {
+            padding: 20px;
+            border-top: 1px solid #dee2e6;
+        }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+
+        #previewWrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #e9ecef;
+        }
+
+        #previewToolbar {
+            padding: 10px 20px;
+            background: #fff;
+            border-bottom: 1px solid #dee2e6;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #previewFrame {
+            flex: 1;
+            width: 100%;
+            border: none;
+            background: #fff;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            color: #495057;
+        }
+
+        .form-group input[type="text"],
+        .form-group textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            box-sizing: border-box;
+        }
+
+        .form-group textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #80bdff;
+            box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, .25);
+        }
+
+        .empty-state {
+            color: #6c757d;
+            text-align: center;
+            margin-top: 50px;
+            font-size: 0.95rem;
+        }
+
+        .hint-box {
+            margin-top: 10px;
+            padding: 8px 10px;
+            background: #e8f4fd;
+            border-left: 3px solid #007bff;
+            border-radius: 4px;
+            font-size: 0.82rem;
+            color: #0056b3;
+            line-height: 1.5;
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 9px;
+            border: none;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-bottom: 8px;
+            color: white;
+        }
+
+        .btn-duplicate {
+            background: #28a745;
+        }
+
+        .btn-duplicate:hover {
+            background: #1e7e34;
+        }
+
+        .btn-delete {
+            background: #dc3545;
+        }
+
+        .btn-delete:hover {
+            background: #b02a37;
+        }
+
+        .parent-nav {
+            margin-top: 20px;
+            padding-top: 14px;
+            border-top: 1px solid #dee2e6;
+        }
+
+        .parent-nav p {
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin: 0 0 6px 0;
+        }
+
+        .parent-nav-btns {
+            display: flex;
+            gap: 6px;
+        }
+
+        .btn-parent {
+            flex: 1;
+            padding: 6px;
+            font-size: 0.8rem;
+            background: #f0f0f0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            cursor: pointer;
+            color: #333;
+            transition: background 0.15s;
+        }
+
+        .btn-parent:hover {
+            background: #dde;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="sidebar">
+        <div class="header">
+            <h1>eDM Updater For EIOT</h1>
+            <input type="file" id="fileInput" accept=".html,.htm" />
+            <div class="hint-box">&#9432; Upload your HTML file, edit the content by clicking elements in the preview,
+                then click Export &amp; Download.</div>
+        </div>
+        <div id="editorPanel">
+            <div class="empty-state">
+                Please load an HTML template first.<br><br>
+                Then, click any text, image, or link in the preview to edit it.
+            </div>
+        </div>
+        <div class="footer">
+            <button id="downloadBtn" disabled>Export & Download</button>
+        </div>
+    </div>
+
+    <div id="previewWrapper">
+        <div id="previewToolbar">
+            <span><strong>Live Preview</strong> <span style="font-size: 0.85em; color: #6c757d;">(Hover and click
+                    elements to edit)</span></span>
+        </div>
+        <iframe id="previewFrame"></iframe>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const frame = document.getElementById('previewFrame');
+        const editorPanel = document.getElementById('editorPanel');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        let currentElement = null;
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    const html = evt.target.result;
+                    const doc = frame.contentWindow.document;
+                    doc.open();
+                    doc.write(html);
+                    doc.close();
+
+                    setTimeout(setupIframe, 200);
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        function setupIframe() {
+            const doc = frame.contentWindow.document;
+
+            // Inject style for hover/selection
+            const style = doc.createElement('style');
+            style.id = 'edm-updater-style';
+            style.textContent = `
+            .edm-updater-hover { outline: 2px dashed #007bff !important; cursor: pointer !important; }
+            .edm-updater-selected { outline: 2px solid #007bff !important; background-color: rgba(0,123,255,0.1) !important; }
+            body { cursor: default; }
+        `;
+            doc.head.appendChild(style);
+
+            doc.body.addEventListener('mouseover', (e) => {
+                if (e.target.id !== 'edm-updater-style') {
+                    e.target.classList.add('edm-updater-hover');
+                }
+            });
+
+            doc.body.addEventListener('mouseout', (e) => {
+                if (e.target.id !== 'edm-updater-style') {
+                    e.target.classList.remove('edm-updater-hover');
+                }
+            });
+
+            doc.body.addEventListener('click', (e) => {
+                e.preventDefault(); // Prevents link navigation
+                e.stopPropagation();
+
+                if (e.target.id === 'edm-updater-style') return;
+
+                if (currentElement) {
+                    currentElement.classList.remove('edm-updater-selected');
+                }
+                currentElement = e.target;
+                currentElement.classList.add('edm-updater-selected');
+
+                populateEditor(currentElement);
+            });
+
+            editorPanel.innerHTML = '<div class="empty-state">Click any element in the preview to edit.</div>';
+            downloadBtn.disabled = false;
+        }
+
+        function populateEditor(el) {
+            editorPanel.innerHTML = '';
+
+            const tag = el.tagName.toLowerCase();
+
+            // Element Type display
+            const typeDisplay = document.createElement('div');
+            typeDisplay.style.marginBottom = '20px';
+            typeDisplay.style.fontWeight = 'bold';
+            typeDisplay.style.color = '#007bff';
+            typeDisplay.textContent = 'Selected: <' + tag + '>';
+            editorPanel.appendChild(typeDisplay);
+
+            // Determine the anchor element (if any)
+            let link = el.closest('a');
+            if (tag === 'a') link = el;
+
+            // --- Case 0: <table> or <tr> ---
+            if (tag === 'table' || tag === 'tr') {
+                const label = document.createElement('div');
+                label.style.cssText = 'font-size:0.85rem;color:#6c757d;margin-bottom:12px;';
+                label.textContent = tag === 'table'
+                    ? 'Selected a table block. You can duplicate or remove it.'
+                    : 'Selected a table row. You can duplicate or remove it.';
+                editorPanel.appendChild(label);
+
+                const dupBtn = document.createElement('button');
+                dupBtn.className = 'btn-action btn-duplicate';
+                dupBtn.textContent = '⧉ Duplicate';
+                dupBtn.addEventListener('click', () => {
+                    const clone = el.cloneNode(true);
+                    clone.classList.remove('edm-updater-selected', 'edm-updater-hover');
+                    el.insertAdjacentElement('afterend', clone);
+                    selectElement(clone); // auto-select the new copy
+                });
+                editorPanel.appendChild(dupBtn);
+
+                const delBtn = document.createElement('button');
+                delBtn.className = 'btn-action btn-delete';
+                delBtn.textContent = '✕ Delete';
+                delBtn.addEventListener('click', () => {
+                    if (confirm('Delete this ' + tag + '? This cannot be undone.')) {
+                        el.remove();
+                        currentElement = null;
+                        editorPanel.innerHTML = '<div class="empty-state">Click any element in the preview to edit.</div>';
+                    }
+                });
+                editorPanel.appendChild(delBtn);
+                return;
+            }
+
+            // --- Case 1: <a> element (button / link) ---
+            if (link && (tag === 'a' || el === link)) {
+                // Show button text using innerText (safe: doesn't expose HTML)
+                const btnText = link.innerText.trim();
+                editorPanel.appendChild(createField('Button Text', 'text', btnText, (val) => {
+                    // Update only text nodes, preserving child elements like <img>
+                    Array.from(link.childNodes).forEach(node => {
+                        if (node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== '') {
+                            node.textContent = val;
+                        }
+                    });
+                    // If no text node existed, append one
+                    const hasTextNode = Array.from(link.childNodes).some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim() !== '');
+                    if (!hasTextNode) {
+                        link.appendChild(document.createTextNode(val));
+                    }
+                }));
+
+                const currentHref = link.getAttribute('href') || link.href || '';
+                editorPanel.appendChild(createField('Link URL', 'text', currentHref, (val) => link.setAttribute('href', val)));
+                return;
+            }
+
+            // --- Case 2: <img> element ---
+            if (tag === 'img') {
+                editorPanel.appendChild(createField('Image URL', 'text', el.src, (val) => el.src = val, 'Please enter the absolute link path of your image.'));
+                editorPanel.appendChild(createField('Alt Text', 'text', el.alt, (val) => el.alt = val));
+                return;
+            }
+
+            // --- Case 3: Text / other elements ---
+            const isHTML = el.children.length > 0;
+            if (isHTML) {
+                editorPanel.appendChild(createField('HTML Content', 'textarea', el.innerHTML, (val) => el.innerHTML = val));
+            } else {
+                editorPanel.appendChild(createField('Text Content', 'text', el.innerText, (val) => el.innerText = val));
+            }
+
+            // Show link URL if nested inside an anchor
+            if (link) {
+                const sep = document.createElement('div');
+                sep.style.cssText = 'margin-top:20px;padding-top:15px;border-top:1px solid #dee2e6;';
+                const h = document.createElement('h3');
+                h.textContent = 'Link Properties';
+                h.style.cssText = 'font-size:1em;margin-top:0;';
+                sep.appendChild(h);
+                const currentHref = link.getAttribute('href') || link.href || '';
+                sep.appendChild(createField('Link URL', 'text', currentHref, (val) => link.setAttribute('href', val)));
+                editorPanel.appendChild(sep);
+            }
+
+            // --- Parent navigation (to reach <tr> / <table> for Duplicate/Delete) ---
+            appendParentNav(el);
+        }
+
+        function appendParentNav(el) {
+            const parentTr = el.closest('tr');
+            const parentTable = el.closest('table');
+            if (!parentTr && !parentTable) return;
+
+            const nav = document.createElement('div');
+            nav.className = 'parent-nav';
+            const label = document.createElement('p');
+            label.textContent = 'Select parent to Duplicate / Delete:';
+            nav.appendChild(label);
+
+            const btnWrap = document.createElement('div');
+            btnWrap.className = 'parent-nav-btns';
+
+            if (parentTr) {
+                const btn = document.createElement('button');
+                btn.className = 'btn-parent';
+                btn.textContent = '↑ <tr>';
+                btn.addEventListener('click', () => selectElement(parentTr));
+                btnWrap.appendChild(btn);
+            }
+            if (parentTable) {
+                const btn = document.createElement('button');
+                btn.className = 'btn-parent';
+                btn.textContent = '↑ <table>';
+                btn.addEventListener('click', () => selectElement(parentTable));
+                btnWrap.appendChild(btn);
+            }
+            nav.appendChild(btnWrap);
+            editorPanel.appendChild(nav);
+        }
+
+        function selectElement(el) {
+            const doc = frame.contentWindow.document;
+            doc.querySelectorAll('.edm-updater-selected').forEach(e => e.classList.remove('edm-updater-selected'));
+            currentElement = el;
+            el.classList.add('edm-updater-selected');
+            populateEditor(el);
+        }
+
+        function createField(label, type, value, onChange, hint) {
+            const group = document.createElement('div');
+            group.className = 'form-group';
+
+            const lbl = document.createElement('label');
+            lbl.textContent = label;
+            group.appendChild(lbl);
+
+            let input;
+            if (type === 'textarea') {
+                input = document.createElement('textarea');
+                input.value = value;
+            } else {
+                input = document.createElement('input');
+                input.type = 'text';
+                input.value = value;
+            }
+
+            input.addEventListener('input', (e) => {
+                onChange(e.target.value);
+            });
+
+            group.appendChild(input);
+
+            if (hint) {
+                const hintEl = document.createElement('div');
+                hintEl.style.cssText = 'font-size:0.78rem;color:#6c757d;margin-top:4px;';
+                hintEl.textContent = hint;
+                group.appendChild(hintEl);
+            }
+
+            return group;
+        }
+
+        downloadBtn.addEventListener('click', () => {
+            const doc = frame.contentWindow.document;
+
+            // Clone doc to not affect live preview during download
+            const cloneDoc = doc.cloneNode(true);
+
+            // Clean up injected artifacts
+            const injectedStyle = cloneDoc.getElementById('edm-updater-style');
+            if (injectedStyle) injectedStyle.remove();
+
+            const hoverEls = cloneDoc.querySelectorAll('.edm-updater-hover');
+            hoverEls.forEach(el => el.classList.remove('edm-updater-hover'));
+
+            const selEls = cloneDoc.querySelectorAll('.edm-updater-selected');
+            selEls.forEach(el => el.classList.remove('edm-updater-selected'));
+
+            // Serialize back to HTML
+            let outerHTML = '';
+            if (cloneDoc.doctype) {
+                outerHTML += new XMLSerializer().serializeToString(cloneDoc.doctype) + '\n';
+            }
+            outerHTML += cloneDoc.documentElement.outerHTML;
+
+            // Create Blob and download
+            const blob = new Blob([outerHTML], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const originalName = fileInput.files[0] ? fileInput.files[0].name : 'template.html';
+            const newName = originalName.replace('.html', '_updated.html').replace('.htm', '_updated.htm');
+            a.download = newName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+    </script>
+
+</body>
+
+</html>
