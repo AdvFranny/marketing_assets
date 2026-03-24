@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nvidia Jetson Thor - 4500 TOPS AI 效能加速器</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #0a0a1a;
+            font-family: 'Rajdhani', 'Segoe UI', sans-serif;
+        }
+
+        #gameCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: none;
+        }
+
+        /* 頂部 UI */
+        #gameUI {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            background: linear-gradient(180deg, rgba(0,20,40,0.8) 0%, transparent 100%);
+        }
+
+        #logo {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 28px;
+            font-weight: 900;
+            color: #76b900;
+            text-shadow: 0 0 20px #76b900, 0 0 40px #76b900;
+            letter-spacing: 3px;
+        }
+
+        #logo span {
+            color: #00d4ff;
+            text-shadow: 0 0 20px #00d4ff, 0 0 40px #00d4ff;
+        }
+
+        #scorePanel {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        #scoreLabel {
+            font-size: 16px;
+            color: #8899aa;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        #scoreValue {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 36px;
+            font-weight: 700;
+            color: #76b900;
+            text-shadow: 0 0 15px #76b900;
+        }
+
+        #progressBar {
+            width: 200px;
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid rgba(118,185,0,0.3);
+        }
+
+        #progressFill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #76b900, #00d4ff);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 10px #76b900;
+        }
+
+        /* 提示文字 */
+        #hint {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255,255,255,0.6);
+            font-size: 14px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            z-index: 100;
+        }
+
+        /* 結算畫面 */
+        #resultScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0a1a 0%, #0d1b2a 50%, #1b263b 100%);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            overflow-y: auto;
+            padding: 40px 20px;
+        }
+
+        #resultScreen.show {
+            display: flex;
+        }
+
+        .result-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 48px;
+            font-weight: 900;
+            color: #76b900;
+            text-shadow: 0 0 30px #76b900, 0 0 60px #76b900, 0 0 90px #76b900;
+            margin-bottom: 10px;
+            opacity: 0;
+            text-align: center;
+        }
+
+        .result-subtitle {
+            font-size: 24px;
+            color: #ffcc00;
+            text-shadow: 0 0 20px #ffcc00;
+            margin-bottom: 50px;
+            opacity: 0;
+            text-align: center;
+        }
+
+        .products-grid {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 40px;
+        }
+
+        .product-card {
+            width: 280px;
+            background: linear-gradient(145deg, rgba(20,30,50,0.9), rgba(10,20,35,0.95));
+            border: 1px solid rgba(0,212,255,0.3);
+            border-radius: 20px;
+            padding: 25px;
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .product-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #76b900, #00d4ff, #76b900);
+        }
+
+        .product-card:hover {
+            transform: translateY(-10px);
+            border-color: #76b900;
+            box-shadow: 0 20px 60px rgba(118,185,0,0.3), 0 0 30px rgba(118,185,0,0.2);
+        }
+
+        .product-image {
+            width: 100%;
+            height: 160px;
+            background: linear-gradient(135deg, #1a2a3a, #0d1b2a);
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .product-image::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent 40%, rgba(255,255,255,0.1) 50%, transparent 60%);
+            animation: shimmer 3s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) rotate(45deg); }
+        }
+
+        .laptop-icon {
+            font-size: 60px;
+            opacity: 0.8;
+        }
+
+        .product-name {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+
+        .product-desc {
+            font-size: 14px;
+            color: #8899aa;
+            line-height: 1.5;
+            margin-bottom: 15px;
+        }
+
+        .product-features {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .feature-tag {
+            font-size: 11px;
+            padding: 4px 10px;
+            background: rgba(118,185,0,0.15);
+            border: 1px solid rgba(118,185,0,0.3);
+            border-radius: 20px;
+            color: #76b900;
+        }
+
+        #restartBtn {
+            padding: 18px 50px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #76b900, #5a9000);
+            border: none;
+            border-radius: 30px;
+            color: #fff;
+            cursor: pointer;
+            opacity: 0;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #restartBtn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transition: left 0.5s;
+        }
+
+        #restartBtn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 40px rgba(118,185,0,0.5);
+        }
+
+        #restartBtn:hover::before {
+            left: 100%;
+        }
+
+        /* 電路線裝飾 */
+        .circuit-line {
+            position: fixed;
+            background: linear-gradient(90deg, transparent, rgba(0,212,255,0.5), transparent);
+            height: 1px;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="gameUI">
+        <div id="logo">NVIDIA <span>JETSON THOR</span></div>
+        <div id="scorePanel">
+            <span id="scoreLabel">效能加速器</span>
+            <span id="scoreValue">0/10</span>
+            <div id="progressBar">
+                <div id="progressFill"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="hint">移動滑鼠收集 Jetson Thor 效能模組 ⚡ 4500 TOPS AI 算力</div>
+
+    <div id="resultScreen">
+        <h1 class="result-title">🎉 任務完成！</h1>
+        <p class="result-subtitle">你已收集所有 Nvidia Jetson Thor 效能模組</p>
+
+        <div class="products-grid">
+            <div class="product-card">
+                <div class="product-image">
+                    <span class="laptop-icon">🤖</span>
+                </div>
+                <div class="product-name">Nvidia Jetson Thor</div>
+                <div class="product-desc">次世代 AI 超級電腦模組，專為自駕車與機器人打造</div>
+                <div class="product-features">
+                    <span class="feature-tag">4500 TOPS</span>
+                    <span class="feature-tag">Industrial-grade</span>
+                    <span class="feature-tag">multi-IOs</span>
+                </div>
+            </div>
+
+            <div class="product-card">
+                <div class="product-image">
+                    <span class="laptop-icon">⚡</span>
+                </div>
+                <div class="product-name">Thor AI 加速引擎</div>
+                <div class="product-desc">高效能 Transformer 引擎，支援 FP8 運算</div>
+                <div class="product-features">
+                    <span class="feature-tag">4500 TOPS</span>
+                    <span class="feature-tag">Transformer Engine</span>
+                    <span class="feature-tag">FP8 Support</span>
+                </div>
+            </div>
+
+            <div class="product-card">
+                <div class="product-image">
+                    <span class="laptop-icon">🔧</span>
+                </div>
+                <div class="product-name">工業級整合方案</div>
+                <div class="product-desc">多元 I/O 介面，適用於嚴苛工業環境</div>
+                <div class="product-features">
+                    <span class="feature-tag">Industrial-grade</span>
+                    <span class="feature-tag">multi-IOs</span>
+                    <span class="feature-tag">Ruggedized</span>
+                </div>
+            </div>
+        </div>
+
+        <button id="restartBtn">再次挑戰</button>
+    </div>
+
+    <script>
+        (function() {
+            // ==================== Canvas 初始化 ====================
+            var canvas = document.getElementById('gameCanvas');
+            var ctx = canvas.getContext('2d');
+
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            // ==================== DOM 元素 ====================
+            var scoreValue = document.getElementById('scoreValue');
+            var progressFill = document.getElementById('progressFill');
+            var resultScreen = document.getElementById('resultScreen');
+            var restartBtn = document.getElementById('restartBtn');
+            var hint = document.getElementById('hint');
+
+            // ==================== 遊戲設定 ====================
+            var TOTAL_ITEMS = 10;
+            var PLAYER_SIZE = 35;
+            var ITEM_SIZE = 25;
+            var COLLECT_DISTANCE = 55;
+
+            // ==================== 遊戲狀態 ====================
+            var player = {
+                x: canvas.width / 2,
+                y: canvas.height / 2,
+                targetX: canvas.width / 2,
+                targetY: canvas.height / 2,
+                trail: [],
+                glowIntensity: 1
+            };
+
+            var collectibles = [];
+            var collectedCount = 0;
+            var particles = [];
+            var bgParticles = [];
+            var circuitLines = [];
+            var gameRunning = true;
+            var time = 0;
+
+            // ==================== 背景粒子初始化 ====================
+            function initBgParticles() {
+                bgParticles = [];
+                for (var i = 0; i < 80; i++) {
+                    bgParticles.push({
+                        x: Math.random() * canvas.width,
+                        y: Math.random() * canvas.height,
+                        size: Math.random() * 2 + 0.5,
+                        speedX: (Math.random() - 0.5) * 0.3,
+                        speedY: (Math.random() - 0.5) * 0.3,
+                        opacity: Math.random() * 0.5 + 0.2,
+                        twinkle: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+
+            // ==================== 電路線初始化 ====================
+            function initCircuitLines() {
+                circuitLines = [];
+                for (var i = 0; i < 8; i++) {
+                    var isHorizontal = Math.random() > 0.5;
+                    circuitLines.push({
+                        x: isHorizontal ? -200 : Math.random() * canvas.width,
+                        y: isHorizontal ? Math.random() * canvas.height : -200,
+                        length: 100 + Math.random() * 200,
+                        speed: 1 + Math.random() * 2,
+                        isHorizontal: isHorizontal,
+                        opacity: 0.3 + Math.random() * 0.4
+                    });
+                }
+            }
+
+            // ==================== 收集物標籤 ====================
+            var itemLabels = [
+                'Nvidia Jetson Thor',
+                '4500 TOPS',
+                'Industrial-grade',
+                'multi-IOs',
+                'Transformer Engine',
+                'FP8 Support',
+                'AI Accelerator',
+                'Edge Computing',
+                'Autonomous',
+                'Robotics'
+            ];
+
+            // ==================== 收集物初始化 ====================
+            function initCollectibles() {
+                collectibles = [];
+                collectedCount = 0;
+                updateScore();
+
+                var margin = 80;
+                var headerHeight = 100;
+
+                for (var i = 0; i < TOTAL_ITEMS; i++) {
+                    collectibles.push({
+                        x: margin + Math.random() * (canvas.width - margin * 2),
+                        y: headerHeight + margin + Math.random() * (canvas.height - headerHeight - margin * 2),
+                        rotation: 0, // 不旋轉以便顯示文字
+                        scale: 1,
+                        opacity: 1,
+                        collected: false,
+                        pulsePhase: Math.random() * Math.PI * 2,
+                        floatPhase: Math.random() * Math.PI * 2,
+                        baseY: 0,
+                        label: itemLabels[i]
+                    });
+                    collectibles[i].baseY = collectibles[i].y;
+                }
+            }
+
+            // ==================== 更新分數顯示 ====================
+            function updateScore() {
+                scoreValue.textContent = collectedCount + '/10';
+                progressFill.style.width = (collectedCount / TOTAL_ITEMS * 100) + '%';
+            }
+
+            // ==================== 繪製背景 ====================
+            function drawBackground() {
+                // 深藍漸層背景
+                var gradient = ctx.createRadialGradient(
+                    canvas.width / 2, canvas.height / 2, 0,
+                    canvas.width / 2, canvas.height / 2, canvas.width * 0.8
+                );
+                gradient.addColorStop(0, '#0d1b2a');
+                gradient.addColorStop(0.5, '#0a1628');
+                gradient.addColorStop(1, '#050a12');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // 網格線
+                ctx.strokeStyle = 'rgba(0, 212, 255, 0.03)';
+                ctx.lineWidth = 1;
+                var gridSize = 60;
+                for (var x = 0; x < canvas.width; x += gridSize) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, canvas.height);
+                    ctx.stroke();
+                }
+                for (var y = 0; y < canvas.height; y += gridSize) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(canvas.width, y);
+                    ctx.stroke();
+                }
+            }
+
+            // ==================== 繪製背景粒子 ====================
+            function drawBgParticles() {
+                for (var i = 0; i < bgParticles.length; i++) {
+                    var p = bgParticles[i];
+                    p.x += p.speedX;
+                    p.y += p.speedY;
+                    p.twinkle += 0.02;
+
+                    // 邊界循環
+                    if (p.x < 0) p.x = canvas.width;
+                    if (p.x > canvas.width) p.x = 0;
+                    if (p.y < 0) p.y = canvas.height;
+                    if (p.y > canvas.height) p.y = 0;
+
+                    var alpha = p.opacity * (0.5 + Math.sin(p.twinkle) * 0.5);
+                    ctx.fillStyle = 'rgba(0, 212, 255, ' + alpha + ')';
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // ==================== 繪製電路線 ====================
+            function drawCircuitLines() {
+                for (var i = 0; i < circuitLines.length; i++) {
+                    var line = circuitLines[i];
+
+                    if (line.isHorizontal) {
+                        line.x += line.speed;
+                        if (line.x > canvas.width + 200) line.x = -line.length;
+                    } else {
+                        line.y += line.speed;
+                        if (line.y > canvas.height + 200) line.y = -line.length;
+                    }
+
+                    var gradient;
+                    if (line.isHorizontal) {
+                        gradient = ctx.createLinearGradient(line.x, 0, line.x + line.length, 0);
+                    } else {
+                        gradient = ctx.createLinearGradient(0, line.y, 0, line.y + line.length);
+                    }
+                    gradient.addColorStop(0, 'rgba(0, 212, 255, 0)');
+                    gradient.addColorStop(0.5, 'rgba(0, 212, 255, ' + line.opacity + ')');
+                    gradient.addColorStop(1, 'rgba(0, 212, 255, 0)');
+
+                    ctx.strokeStyle = gradient;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    if (line.isHorizontal) {
+                        ctx.moveTo(line.x, line.y);
+                        ctx.lineTo(line.x + line.length, line.y);
+                    } else {
+                        ctx.moveTo(line.x, line.y);
+                        ctx.lineTo(line.x, line.y + line.length);
+                    }
+                    ctx.stroke();
+
+                    // 節點光點
+                    ctx.fillStyle = 'rgba(0, 212, 255, ' + line.opacity + ')';
+                    ctx.shadowColor = '#00d4ff';
+                    ctx.shadowBlur = 10;
+                    ctx.beginPath();
+                    if (line.isHorizontal) {
+                        ctx.arc(line.x + line.length, line.y, 3, 0, Math.PI * 2);
+                    } else {
+                        ctx.arc(line.x, line.y + line.length, 3, 0, Math.PI * 2);
+                    }
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            }
+
+            // ==================== 繪製玩家 ====================
+            function drawPlayer() {
+                // 更新軌跡
+                player.trail.unshift({ x: player.x, y: player.y });
+                if (player.trail.length > 15) player.trail.pop();
+
+                // 繪製軌跡
+                for (var i = 0; i < player.trail.length; i++) {
+                    var t = player.trail[i];
+                    var alpha = (1 - i / player.trail.length) * 0.3;
+                    var size = PLAYER_SIZE * (1 - i / player.trail.length) * 0.5;
+                    ctx.fillStyle = 'rgba(0, 212, 255, ' + alpha + ')';
+                    ctx.beginPath();
+                    ctx.arc(t.x, t.y, size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 外層光暈
+                var glowGradient = ctx.createRadialGradient(player.x, player.y, 0, player.x, player.y, PLAYER_SIZE * 2);
+                glowGradient.addColorStop(0, 'rgba(0, 212, 255, 0.3)');
+                glowGradient.addColorStop(0.5, 'rgba(0, 212, 255, 0.1)');
+                glowGradient.addColorStop(1, 'rgba(0, 212, 255, 0)');
+                ctx.fillStyle = glowGradient;
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, PLAYER_SIZE * 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 六角形玩家
+                ctx.save();
+                ctx.translate(player.x, player.y);
+                ctx.rotate(time * 0.5);
+
+                // 外框
+                ctx.strokeStyle = '#00d4ff';
+                ctx.lineWidth = 3;
+                ctx.shadowColor = '#00d4ff';
+                ctx.shadowBlur = 20;
+                ctx.beginPath();
+                for (var i = 0; i < 6; i++) {
+                    var angle = (Math.PI / 3) * i - Math.PI / 2;
+                    var x = Math.cos(angle) * PLAYER_SIZE;
+                    var y = Math.sin(angle) * PLAYER_SIZE;
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+                ctx.stroke();
+
+                // 內部填充
+                var innerGradient = ctx.createRadialGradient(0, 0, 0, 0, 0, PLAYER_SIZE);
+                innerGradient.addColorStop(0, 'rgba(0, 212, 255, 0.4)');
+                innerGradient.addColorStop(1, 'rgba(0, 100, 150, 0.2)');
+                ctx.fillStyle = innerGradient;
+                ctx.fill();
+
+                // 中心核心
+                ctx.fillStyle = '#fff';
+                ctx.shadowColor = '#fff';
+                ctx.shadowBlur = 15;
+                ctx.beginPath();
+                ctx.arc(0, 0, 8, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            // ==================== 繪製收集物（效能加速器）====================
+            function drawCollectible(item) {
+                if (item.collected && item.opacity <= 0) return;
+
+                ctx.save();
+
+                // 浮動效果
+                var floatOffset = Math.sin(item.floatPhase) * 5;
+                ctx.translate(item.x, item.baseY + floatOffset);
+                ctx.scale(item.scale, item.scale);
+                ctx.globalAlpha = item.opacity;
+
+                // 脈動
+                var pulse = 1 + Math.sin(item.pulsePhase) * 0.15;
+
+                // 外層大光暈 (Nvidia 綠色)
+                ctx.shadowColor = '#76b900';
+                ctx.shadowBlur = 30 * pulse;
+                var outerGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, ITEM_SIZE * 2.5);
+                outerGlow.addColorStop(0, 'rgba(118, 185, 0, 0.4)');
+                outerGlow.addColorStop(0.5, 'rgba(118, 185, 0, 0.1)');
+                outerGlow.addColorStop(1, 'rgba(118, 185, 0, 0)');
+                ctx.fillStyle = outerGlow;
+                ctx.beginPath();
+                ctx.arc(0, 0, ITEM_SIZE * 2.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 主體膠囊形狀背景
+                var capsuleWidth = 90;
+                var capsuleHeight = 36;
+                ctx.fillStyle = 'rgba(10, 20, 30, 0.95)';
+                ctx.strokeStyle = '#76b900';
+                ctx.lineWidth = 2;
+                ctx.shadowColor = '#76b900';
+                ctx.shadowBlur = 15;
+                
+                // 繪製圓角矩形
+                ctx.beginPath();
+                ctx.roundRect(-capsuleWidth/2, -capsuleHeight/2, capsuleWidth, capsuleHeight, capsuleHeight/2);
+                ctx.fill();
+                ctx.stroke();
+
+                // 左側小圓點 (Nvidia 綠)
+                ctx.fillStyle = '#76b900';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(-capsuleWidth/2 + 15, 0, 8, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 圓點內部圖示
+                ctx.fillStyle = '#0a0a1a';
+                ctx.shadowBlur = 0;
+                ctx.font = 'bold 10px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('⚡', -capsuleWidth/2 + 15, 0);
+
+                // 標籤文字
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 11px Orbitron, Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.shadowColor = '#76b900';
+                ctx.shadowBlur = 5;
+                ctx.fillText(item.label, 10, 0);
+
+                ctx.restore();
+            }
+
+            // ==================== 收集粒子效果 ====================
+            function createCollectParticles(x, y) {
+                for (var i = 0; i < 30; i++) {
+                    var angle = (Math.PI * 2 / 30) * i + Math.random() * 0.5;
+                    var speed = 3 + Math.random() * 6;
+                    particles.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        life: 1,
+                        size: 2 + Math.random() * 4,
+                        color: Math.random() > 0.5 ? '#76b900' : '#00d4ff'
+                    });
+                }
+            }
+
+            function updateParticles() {
+                for (var i = particles.length - 1; i >= 0; i--) {
+                    var p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.1; // 重力
+                    p.life -= 0.025;
+                    p.size *= 0.97;
+
+                    if (p.life <= 0) {
+                        particles.splice(i, 1);
+                    }
+                }
+            }
+
+            function drawParticles() {
+                for (var i = 0; i < particles.length; i++) {
+                    var p = particles[i];
+                    ctx.save();
+                    ctx.globalAlpha = p.life;
+                    ctx.fillStyle = p.color;
+                    ctx.shadowColor = p.color;
+                    ctx.shadowBlur = 10;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            // ==================== 收集物件 ====================
+            function collectItem(item) {
+                if (item.collected) return;
+
+                item.collected = true;
+                collectedCount++;
+                updateScore();
+
+                // 粒子爆炸
+                createCollectParticles(item.x, item.baseY);
+
+                // GSAP 吸附動畫
+                gsap.to(item, {
+                    x: player.x,
+                    baseY: player.y,
+                    scale: 0,
+                    opacity: 0,
+                    rotation: item.rotation + Math.PI * 4,
+                    duration: 0.4,
+                    ease: 'back.in(2)',
+                    onComplete: function() {
+                        if (collectedCount >= TOTAL_ITEMS) {
+                            setTimeout(showResult, 500);
+                        }
+                    }
+                });
+
+                // 閃亮效果
+                gsap.to(item, {
+                    scale: 1.5,
+                    duration: 0.1,
+                    yoyo: true,
+                    repeat: 1
+                });
+
+                // UI 震動效果
+                gsap.fromTo('#scoreValue',
+                    { scale: 1.3, color: '#fff' },
+                    { scale: 1, color: '#ffcc00', duration: 0.3 }
+                );
+            }
+
+            // ==================== 顯示結算畫面 ====================
+            function showResult() {
+                gameRunning = false;
+                resultScreen.classList.add('show');
+                hint.style.display = 'none';
+
+                gsap.fromTo('.result-title',
+                    { opacity: 0, scale: 0.5, y: -30 },
+                    { opacity: 1, scale: 1, y: 0, duration: 0.8, ease: 'elastic.out(1, 0.5)' }
+                );
+
+                gsap.fromTo('.result-subtitle',
+                    { opacity: 0, y: 20 },
+                    { opacity: 1, y: 0, duration: 0.6, delay: 0.3 }
+                );
+
+                var cards = document.querySelectorAll('.product-card');
+                for (var i = 0; i < cards.length; i++) {
+                    gsap.fromTo(cards[i],
+                        { opacity: 0, y: 50 },
+                        { opacity: 1, y: 0, duration: 0.6, delay: 0.5 + i * 0.15, ease: 'power2.out' }
+                    );
+                }
+
+                gsap.fromTo('#restartBtn',
+                    { opacity: 0, y: 30 },
+                    { opacity: 1, y: 0, duration: 0.5, delay: 1.2 }
+                );
+            }
+
+            // ==================== 重新開始 ====================
+            function restart() {
+                resultScreen.classList.remove('show');
+                hint.style.display = 'block';
+                gameRunning = true;
+                particles = [];
+                player.x = canvas.width / 2;
+                player.y = canvas.height / 2;
+                player.targetX = canvas.width / 2;
+                player.targetY = canvas.height / 2;
+                player.trail = [];
+                initCollectibles();
+            }
+
+            // ==================== 滑鼠追蹤 ====================
+            document.addEventListener('mousemove', function(e) {
+                player.targetX = e.clientX;
+                player.targetY = e.clientY;
+            });
+
+            restartBtn.addEventListener('click', restart);
+
+            // ==================== 遊戲主迴圈 ====================
+            function gameLoop() {
+                time += 0.016;
+
+                // 清除畫布
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                // 繪製背景
+                drawBackground();
+                drawBgParticles();
+                drawCircuitLines();
+
+                if (gameRunning) {
+                    // 平滑移動玩家
+                    player.x += (player.targetX - player.x) * 0.12;
+                    player.y += (player.targetY - player.y) * 0.12;
+
+                    // 更新收集物
+                    for (var i = 0; i < collectibles.length; i++) {
+                        var item = collectibles[i];
+                        if (!item.collected) {
+                            item.rotation += 0.015;
+                            item.pulsePhase += 0.06;
+                            item.floatPhase += 0.03;
+
+                            // 碰撞檢測
+                            var dx = player.x - item.x;
+                            var dy = player.y - item.baseY;
+                            var distance = Math.sqrt(dx * dx + dy * dy);
+
+                            if (distance < COLLECT_DISTANCE) {
+                                collectItem(item);
+                            }
+                        }
+                    }
+
+                    // 更新粒子
+                    updateParticles();
+                }
+
+                // 繪製收集物
+                for (var i = 0; i < collectibles.length; i++) {
+                    drawCollectible(collectibles[i]);
+                }
+
+                // 繪製粒子
+                drawParticles();
+
+                // 繪製玩家
+                drawPlayer();
+
+                requestAnimationFrame(gameLoop);
+            }
+
+            // ==================== 啟動遊戲 ====================
+            initBgParticles();
+            initCircuitLines();
+            initCollectibles();
+            gameLoop();
+
+            // GSAP 入場動畫
+            gsap.fromTo('#gameUI',
+                { opacity: 0, y: -30 },
+                { opacity: 1, y: 0, duration: 0.8, delay: 0.2 }
+            );
+            gsap.fromTo('#hint',
+                { opacity: 0 },
+                { opacity: 1, duration: 0.8, delay: 0.5 }
+            );
+        })();
+    </script>
+</body>
+</html>
